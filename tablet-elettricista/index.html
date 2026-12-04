@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#111827">
+  <meta name="description" content="Prototipo tablet per emettere preventivi in cantiere, anche senza rete.">
+  <title>Nuovo Preventivo · Tablet Cantiere</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <!-- data-state pilota la macchina a 4 stati: IDLE | LOADING | SUCCESS | OFFLINE_BUFFER (piu' ERROR) -->
+  <div class="app" id="app" data-state="IDLE">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/>
+          </svg>
+        </span>
+        <div class="brand-text">
+          <h1>Nuovo Preventivo</h1>
+          <p>Cantieri &amp; Impianti · uso tablet in cantiere</p>
+        </div>
+      </div>
+      <div class="net-pill" id="netPill" data-status="online" role="status">
+        <span class="net-dot" aria-hidden="true"></span>
+        <span class="net-label">Rete attiva</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <!-- ============ COLONNA FORM ============ -->
+      <section class="card form-card" aria-labelledby="form-title">
+        <div class="card-head">
+          <h2 id="form-title">Dati del preventivo</h2>
+          <p>Compila i campi: il totale viene calcolato automaticamente.</p>
+        </div>
+
+        <form id="quoteForm" novalidate>
+          <div class="field">
+            <label for="cliente">Cliente <span class="req" aria-hidden="true">*</span></label>
+            <input
+              id="cliente" name="cliente" type="text" inputmode="text"
+              placeholder="Es. Impianti Milano" autocomplete="organization"
+              aria-describedby="cliente-error" aria-required="true">
+            <p class="field-error" id="cliente-error"></p>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="ore">Ore di lavoro <span class="req" aria-hidden="true">*</span></label>
+              <input
+                id="ore" name="ore" type="number" inputmode="numeric"
+                min="1" step="1" value="4"
+                aria-describedby="ore-error" aria-required="true">
+              <p class="field-error" id="ore-error"></p>
+            </div>
+
+            <div class="field">
+              <label for="tariffa">Tariffa oraria (€) <span class="req" aria-hidden="true">*</span></label>
+              <input
+                id="tariffa" name="tariffa" type="number" inputmode="decimal"
+                min="0.01" step="0.01" value="35.00"
+                aria-describedby="tariffa-error" aria-required="true">
+              <p class="field-error" id="tariffa-error"></p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="codice_materiale">Codice materiale <span class="req" aria-hidden="true">*</span></label>
+            <div class="select-wrap">
+              <select id="codice_materiale" name="codice_materiale" aria-describedby="codice_materiale-error" aria-required="true">
+                <option value="QUADRO-IND" selected>QUADRO-IND — Quadro industriale 24 moduli</option>
+                <option value="CAVO-FG7-3G2.5">CAVO-FG7-3G2.5 — Cavo FG7 3G2,5 (100 m)</option>
+                <option value="INTERRUTTORE-BTDIN">INTERRUTTORE-BTDIN — Interruttore magnetotermico</option>
+                <option value="DIFF-PURO-25A">DIFF-PURO-25A — Differenziale puro 25 A</option>
+                <option value="PRESA-SCHUKO">PRESA-SCHUKO — Presa Schuko IP44</option>
+              </select>
+              <svg class="select-chevron" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </div>
+            <p class="field-error" id="codice_materiale-error"></p>
+          </div>
+
+          <div class="estimate" id="estimate" aria-live="off">
+            <div class="estimate-row">
+              <span>Manodopera</span>
+              <span id="estManodopera">140,00 €</span>
+            </div>
+            <div class="estimate-row">
+              <span>Materiale</span>
+              <span id="estMateriale">1.450,00 €</span>
+            </div>
+            <div class="estimate-row">
+              <span>IVA 22%</span>
+              <span id="estIva">349,80 €</span>
+            </div>
+            <div class="estimate-row estimate-total">
+              <span>Totale ivato</span>
+              <span id="estTotale">1.939,80 €</span>
+            </div>
+          </div>
+
+          <label class="switch" for="simulaOffline">
+            <span class="switch-track">
+              <input type="checkbox" id="simulaOffline" name="simulaOffline">
+              <span class="switch-thumb" aria-hidden="true"></span>
+            </span>
+            <span class="switch-text">
+              <strong>Simula Assenza Rete (Piano −2)</strong>
+              <small>Invia il preventivo al buffer locale invece che al server.</small>
+            </span>
+          </label>
+
+          <button type="submit" class="btn-primary" id="submitBtn">
+            <span class="btn-spinner" aria-hidden="true"></span>
+            <span class="btn-label">Genera Preventivo</span>
+          </button>
+
+          <p class="form-note">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            I dati restano sul dispositivo finché il server non conferma.
+          </p>
+        </form>
+      </section>
+
+      <!-- ============ COLONNA FEEDBACK ============ -->
+      <aside class="side">
+        <section class="card feedback-card" aria-labelledby="feedback-title">
+          <div class="card-head">
+            <h2 id="feedback-title">Esito operazione</h2>
+            <p>Stato del sistema in tempo reale.</p>
+          </div>
+
+          <div class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true">
+            <!-- IDLE -->
+            <div class="panel panel-idle" data-panel="idle">
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M12 8v.01M12 12v4"/><circle cx="12" cy="12" r="9"/>
+                </svg>
+              </span>
+              <div>
+                <h3>Pronto all'invio</h3>
+                <p>Compila i dati e premi <strong>Genera Preventivo</strong>.</p>
+                <p class="panel-hint" id="idleBufferHint" hidden></p>
+              </div>
+            </div>
+
+            <!-- LOADING -->
+            <div class="panel panel-loading" data-panel="loading">
+              <span class="spinner" aria-hidden="true"></span>
+              <div>
+                <h3>Calcolo in corso...</h3>
+                <p>Invio a <code>POST /api/v1/preventivi</code>. Attendi qualche istante.</p>
+              </div>
+            </div>
+
+            <!-- SUCCESS -->
+            <div class="panel panel-success" data-panel="success">
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m5 13 4 4L19 7"/>
+                </svg>
+              </span>
+              <div class="panel-body">
+                <h3>Preventivo confermato</h3>
+                <p class="total" id="successTotal">Totale: 0,00 €</p>
+                <p class="panel-meta" id="successMeta"></p>
+                <div class="badges">
+                  <span class="badge badge-http" id="successStatus">HTTP 201 Created</span>
+                  <span class="badge badge-soft" id="successSimulated" hidden>Risposta simulata</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- OFFLINE_BUFFER -->
+            <div class="panel panel-offline" data-panel="offline">
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M2 2l20 20"/><path d="M8.5 8.5a6 6 0 0 1 8.4.4M5 5a11 11 0 0 1 15 0"/><path d="M12 20h.01"/>
+                </svg>
+              </span>
+              <div class="panel-body">
+                <h3>Rete assente. Preventivo salvato nel buffer locale.</h3>
+                <p class="panel-meta" id="offlineMeta"></p>
+                <p class="panel-meta" id="offlineBufferCount"></p>
+                <div class="badges">
+                  <span class="badge badge-warn">Stato BUFFER_OFFLINE</span>
+                  <span class="badge badge-soft">localStorage</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- ERROR (estende la macchina a stati: validazione / HTTP 4xx) -->
+            <div class="panel panel-error" data-panel="error">
+              <span class="panel-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <path d="M12 8v5M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>
+                </svg>
+              </span>
+              <div class="panel-body">
+                <h3 id="errorTitle">Dati non validi</h3>
+                <p class="panel-meta" id="errorMessage"></p>
+                <div class="badges">
+                  <span class="badge badge-error" id="errorStatus">HTTP 400 Bad Request</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card buffer-card" aria-labelledby="buffer-title">
+          <div class="buffer-head">
+            <h2 id="buffer-title">Buffer locale <span class="count" id="bufferCount">0</span></h2>
+            <button type="button" class="btn-ghost" id="syncBtn" disabled>Sincronizza</button>
+          </div>
+          <p class="buffer-note" id="bufferNote">Nessun preventivo in attesa di invio.</p>
+          <ul class="buffer-list" id="bufferList"></ul>
+        </section>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <p>Prototipo offline-first · IoC + Test Doubles · <kbd>runTests()</kbd> in console per la mini-suite.</p>
+    </footer>
+  </div>
+</body>
+</html>
