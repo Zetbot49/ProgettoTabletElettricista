@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <title>Nuovo Preventivo</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>Nuovo Preventivo</h1>
+      <p class="app-subtitle">Compila i campi e tocca “Genera Preventivo”.</p>
+    </header>
+
+    <!-- Il data-state sul form governa l'intera macchina a 4 stati -->
+    <form id="preventivo-form" class="form" data-state="idle" novalidate aria-busy="false">
+
+      <div class="grid">
+        <div class="field field--wide">
+          <label for="cliente">Cliente <span class="req" aria-hidden="true">*</span></label>
+          <input type="text" id="cliente" name="cliente" placeholder="Impianti Milano"
+                 required autocomplete="organization" autocapitalize="words" enterkeyhint="next">
+          <p class="field-error" id="cliente-error" hidden>Inserisci il nome del cliente.</p>
+        </div>
+
+        <div class="field">
+          <label for="ore">Ore di lavoro</label>
+          <input type="number" id="ore" name="ore" placeholder="4"
+                 min="1" step="1" inputmode="numeric" pattern="[0-9]*" enterkeyhint="next">
+        </div>
+
+        <div class="field">
+          <label for="tariffa">Tariffa oraria (€)</label>
+          <input type="number" id="tariffa" name="tariffa" placeholder="35.00"
+                 min="0" step="0.01" inputmode="decimal" enterkeyhint="next">
+        </div>
+
+        <div class="field field--wide">
+          <label for="codice_materiale">Codice materiale</label>
+          <input type="text" id="codice_materiale" name="codice_materiale"
+                 list="codici-materiale" placeholder="QUADRO-IND"
+                 autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done">
+          <datalist id="codici-materiale">
+            <option value="QUADRO-IND">Quadro elettrico industriale</option>
+            <option value="CAVO-FG16">Cavo FG16 multipolare</option>
+            <option value="INTERR-MAG">Interruttore magnetotermico</option>
+            <option value="CANALINA-80">Canalina portacavi 80 mm</option>
+          </datalist>
+        </div>
+      </div>
+
+      <button type="submit" id="submit-btn" class="btn-primary">
+        <span class="btn-label btn-label--idle">Genera Preventivo</span>
+        <span class="btn-label btn-label--loading" aria-hidden="true">
+          <span class="spinner"></span> Calcolo in corso...
+        </span>
+      </button>
+
+      <!-- AREA DI FEEDBACK VISIVO -->
+      <section id="feedback" class="feedback" role="status" aria-live="polite" aria-atomic="true">
+        <div class="feedback-panel feedback-panel--idle">
+          <p class="feedback-title">Pronto</p>
+          <p class="feedback-text">Nessun preventivo generato.</p>
+        </div>
+
+        <div class="feedback-panel feedback-panel--loading">
+          <p class="feedback-title">Calcolo in corso...</p>
+          <p class="feedback-text">Attendere, non chiudere la pagina.</p>
+        </div>
+
+        <div class="feedback-panel feedback-panel--success">
+          <p class="feedback-title"><span aria-hidden="true">✔</span> Preventivo generato</p>
+          <p class="feedback-total" id="totale-output">Totale: 1.939,80 €</p>
+          <p class="feedback-text">Operazione completata con successo.</p>
+        </div>
+
+        <div class="feedback-panel feedback-panel--offline">
+          <p class="feedback-title"><span aria-hidden="true">⚠</span> Rete assente</p>
+          <p class="feedback-text">Rete assente. Preventivo salvato nel buffer locale.</p>
+          <p class="feedback-reassure">I dati non sono andati persi: verranno inviati appena la connessione torna disponibile.</p>
+        </div>
+      </section>
+    </form>
+
+    <!-- BARRA DI TEST (rimuovere in produzione) -->
+    <aside class="test-bar" aria-label="Strumenti di test stati">
+      <p class="test-bar-title">Test stati</p>
+      <div class="test-bar-buttons">
+        <button type="button" data-set-state="idle">IDLE</button>
+        <button type="button" data-set-state="loading">LOADING</button>
+        <button type="button" data-set-state="success">SUCCESS</button>
+        <button type="button" data-set-state="offline-buffer">OFFLINE_BUFFER</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function () {
+      var form = document.getElementById('preventivo-form');
+      var btn = document.getElementById('submit-btn');
+      var cliente = document.getElementById('cliente');
+      var clienteErr = document.getElementById('cliente-error');
+      var totale = document.getElementById('totale-output');
+      var fmt = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+
+      function setState(state) {
+        form.dataset.state = state;
+        var loading = state === 'loading';
+        btn.disabled = loading;
+        form.setAttribute('aria-busy', String(loading));
+      }
+
+      // Test manuale degli stati
+      document.querySelectorAll('[data-set-state]').forEach(function (b) {
+        b.addEventListener('click', function () { setState(b.dataset.setState); });
+      });
+
+      // Simulazione invio (sostituire con la chiamata reale)
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (btn.disabled) return;
+
+        if (!cliente.value.trim()) {
+          clienteErr.hidden = false;
+          cliente.setAttribute('aria-invalid', 'true');
+          cliente.focus();
+          return;
+        }
+        clienteErr.hidden = true;
+        cliente.removeAttribute('aria-invalid');
+
+        var ore = parseInt(form.ore.value, 10) || 4;
+        var tariffa = parseFloat(form.tariffa.value) || 35;
+        var importo = ore * tariffa;
+        setState('loading');
+
+        setTimeout(function () {
+          if (!navigator.onLine) {
+            setState('offline-buffer');
+          } else {
+            totale.textContent = 'Totale: ' + fmt.format(importo);
+            setState('success');
+          }
+        }, 1500);
+      });
+
+      cliente.addEventListener('input', function () {
+        if (cliente.value.trim()) {
+          clienteErr.hidden = true;
+          cliente.removeAttribute('aria-invalid');
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
